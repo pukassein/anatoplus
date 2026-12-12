@@ -16,7 +16,6 @@ const AdminPlans: React.FC = () => {
   // Form state
   const [formData, setFormData] = useState({
       name: '',
-      price: 0,
       type: ''
   });
 
@@ -50,7 +49,6 @@ const AdminPlans: React.FC = () => {
           setEditingPlan(plan);
           setFormData({
               name: plan.name,
-              price: plan.price,
               type: plan.type || ''
           });
 
@@ -72,8 +70,7 @@ const AdminPlans: React.FC = () => {
           setEditingPlan(null);
           setFormData({
               name: '',
-              price: 0,
-              type: 'Mensual' // Default value
+              type: ''
           });
           setFeatures([
               { name: 'Acceso a todos los módulos', included: true },
@@ -205,16 +202,9 @@ const AdminPlans: React.FC = () => {
       
       <div className="flex justify-between items-center">
         <div>
-            <h2 className="text-2xl font-bold text-gray-900">Planes y Precios</h2>
-            <p className="text-gray-500 text-sm">Administra las ofertas de suscripción para los estudiantes.</p>
+            <h2 className="text-2xl font-bold text-gray-900">Planes</h2>
+            <p className="text-gray-500 text-sm">Administra los dos planes disponibles y sus beneficios.</p>
         </div>
-        <button 
-            onClick={() => handleOpenModal()}
-            className="bg-amber-500 hover:bg-amber-600 text-white font-bold px-4 py-2 rounded-lg flex items-center gap-2 shadow-sm"
-        >
-            <Plus size={20} />
-            Nuevo Plan
-        </button>
       </div>
 
       {error && (
@@ -246,20 +236,15 @@ const AdminPlans: React.FC = () => {
           </div>
       )}
 
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-6 max-w-5xl">
           {plans.map(plan => (
               <div key={plan.id} className="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden flex flex-col hover:shadow-md transition-shadow relative">
                   <div className="p-6 flex-1">
                       <div className="flex justify-between items-start mb-2">
                         <h3 className="text-xl font-bold text-gray-900">{plan.name}</h3>
-                        <span className="bg-amber-100 text-amber-800 text-xs px-2 py-1 rounded font-medium uppercase">{plan.type}</span>
+                        {plan.id === '2' && <span className="bg-amber-100 text-amber-800 text-xs px-2 py-1 rounded font-medium">Más completo</span>}
                       </div>
-                      
-                      <div className="flex items-baseline mb-4">
-                          <span className="text-3xl font-extrabold text-gray-900">
-                              Gs. {plan.price.toLocaleString()}
-                          </span>
-                      </div>
+                      <p className="mb-4 text-sm text-gray-600">{plan.type}</p>
                       
                       <div className="bg-gray-50 p-3 rounded-lg border border-gray-100 mb-4 min-h-[80px]">
                           {renderDescriptionPreview(plan.description)}
@@ -272,12 +257,6 @@ const AdminPlans: React.FC = () => {
                         className="p-2 text-amber-600 hover:bg-amber-50 rounded-lg transition-colors"
                       >
                           <Edit2 size={18} />
-                      </button>
-                      <button 
-                        onClick={() => handleDelete(plan.id)}
-                        className="p-2 text-red-500 hover:bg-red-50 rounded-lg transition-colors"
-                      >
-                          <Trash2 size={18} />
                       </button>
                   </div>
               </div>
@@ -301,33 +280,22 @@ const AdminPlans: React.FC = () => {
                         <p className="text-xs text-red-600 bg-red-50 p-2 rounded">{error}</p>
                     )}
                     
-                    <div className="grid grid-cols-2 gap-4">
+                    <div className="space-y-4">
                         <div>
                             <label className="block text-sm font-medium text-gray-700">Nombre del Plan</label>
                             <input required className="w-full border p-2 rounded mt-1" value={formData.name} onChange={e => setFormData({...formData, name: e.target.value})} placeholder="Ej. Plan Básico" />
                         </div>
                         <div>
-                            <label className="block text-sm font-medium text-gray-700">Tipo (Etiqueta)</label>
-                            <input 
+                            <label className="block text-sm font-medium text-gray-700">Descripción breve</label>
+                            <textarea
                                 required 
-                                className="w-full border p-2 rounded mt-1" 
+                                rows={3}
+                                className="w-full border p-2 rounded mt-1"
                                 value={formData.type} 
                                 onChange={e => setFormData({...formData, type: e.target.value})}
-                                placeholder="Ej. Mensal, Intensivo..."
-                                list="plan-types"
+                                placeholder="Describe para quién es ideal este plan."
                             />
-                            <datalist id="plan-types">
-                                <option value="Mensual" />
-                                <option value="Mensal" />
-                                <option value="Semestral" />
-                                <option value="Anual" />
-                            </datalist>
                         </div>
-                    </div>
-                    
-                    <div>
-                        <label className="block text-sm font-medium text-gray-700">Precio (Gs.)</label>
-                        <input type="number" required className="w-full border p-2 rounded mt-1" value={formData.price} onChange={e => setFormData({...formData, price: parseInt(e.target.value) || 0})} />
                     </div>
 
                     <div className="border-t border-gray-100 pt-4">

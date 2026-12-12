@@ -105,7 +105,7 @@ export interface PlanFeature {
 export interface Plan {
   id: string;      // mapped from id_Plan
   name: string;    // mapped from nombre
-  price: number;   // mapped from precio
+  price?: number;  // Legacy/optional: current plans intentionally have no stored price
   description: string; // mapped from descripcion (Now stores JSON string of PlanFeature[])
   type: string;    // mapped from tipo_plan
   createdAt?: string;

@@ -16,7 +16,7 @@ const AdminPayments: React.FC = () => {
 
     // Approval Modal State
     const [approvalRequest, setApprovalRequest] = useState<PaymentRequest | null>(null);
-    const [approvalForm, setApprovalForm] = useState({ finalPrice: '', notes: '' });
+    const [approvalForm, setApprovalForm] = useState({ notes: '' });
 
     const fetchRequests = async () => {
         setIsLoading(true);
@@ -65,7 +65,6 @@ const AdminPayments: React.FC = () => {
     const initiateApproval = (req: PaymentRequest) => {
         setApprovalRequest(req);
         setApprovalForm({
-            finalPrice: (req.planPrice || 0).toString(),
             notes: ''
         });
     };
@@ -73,9 +72,6 @@ const AdminPayments: React.FC = () => {
     const handleConfirmApproval = async () => {
         if (!approvalRequest) return;
         
-        const price = parseInt(approvalForm.finalPrice);
-        if (isNaN(price)) return alert("El monto debe ser un número.");
-
         setProcessingId(approvalRequest.id);
         try {
             await api.processPayment(
@@ -83,7 +79,7 @@ const AdminPayments: React.FC = () => {
                 approvalRequest.userId, 
                 approvalRequest.planId, 
                 'approved',
-                price,
+                undefined,
                 approvalForm.notes
             );
             fetchRequests();
@@ -158,7 +154,6 @@ const AdminPayments: React.FC = () => {
                             <tr>
                                 <th className="px-6 py-3 text-left text-xs font-bold text-gray-500 uppercase">Usuario</th>
                                 <th className="px-6 py-3 text-left text-xs font-bold text-gray-500 uppercase">Plan Solicitado</th>
-                                <th className="px-6 py-3 text-left text-xs font-bold text-gray-500 uppercase">Monto Real</th>
                                 <th className="px-6 py-3 text-left text-xs font-bold text-gray-500 uppercase">Fecha</th>
                                 <th className="px-6 py-3 text-left text-xs font-bold text-gray-500 uppercase">Estado</th>
                                 <th className="px-6 py-3 text-right text-xs font-bold text-gray-500 uppercase">Comprobante</th>
@@ -167,7 +162,6 @@ const AdminPayments: React.FC = () => {
                         </thead>
                         <tbody className="divide-y divide-gray-200 text-gray-900">
                             {requests.map(req => {
-                                const displayPrice = req.finalPrice !== undefined ? req.finalPrice : req.planPrice;
                                 return (
                                     <tr key={req.id} className="hover:bg-gray-50">
                                         <td className="px-6 py-4">
@@ -189,11 +183,6 @@ const AdminPayments: React.FC = () => {
                                                 </div>
                                                 {req.notes && <span className="text-xs text-amber-600 font-bold bg-amber-50 px-2 py-0.5 rounded w-fit mt-1">{req.notes}</span>}
                                             </div>
-                                        </td>
-                                        <td className="px-6 py-4">
-                                            <span className={`text-sm font-bold ${displayPrice === 0 ? 'text-gray-400' : 'text-green-600'}`}>
-                                                Gs. {(displayPrice || 0).toLocaleString()}
-                                            </span>
                                         </td>
                                         <td className="px-6 py-4 text-sm text-gray-500">
                                             <div className="flex items-center gap-2">
@@ -255,17 +244,6 @@ const AdminPayments: React.FC = () => {
                             <div className="bg-blue-50 p-3 rounded-lg border border-blue-100 text-sm text-blue-800 flex gap-2">
                                 <AlertTriangle size={16} className="shrink-0 mt-0.5" />
                                 <p>Estás a punto de activar el plan <strong>{approvalRequest.planName}</strong> para <strong>{approvalRequest.userName}</strong>.</p>
-                            </div>
-
-                            <div>
-                                <label className="block text-xs font-bold text-gray-500 uppercase mb-1">Monto Real a Cobrar (Gs.)</label>
-                                <input 
-                                    type="number"
-                                    className="w-full border border-gray-300 rounded-lg p-2 font-bold text-lg text-green-700 outline-none focus:ring-2 focus:ring-green-200"
-                                    value={approvalForm.finalPrice}
-                                    onChange={(e) => setApprovalForm({...approvalForm, finalPrice: e.target.value})}
-                                />
-                                <p className="text-xs text-gray-400 mt-1">Coloca "0" si es una beca o convenio.</p>
                             </div>
 
                             <div>

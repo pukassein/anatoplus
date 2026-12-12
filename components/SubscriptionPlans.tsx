@@ -92,7 +92,7 @@ const SubscriptionPlans: React.FC<SubscriptionPlansProps> = ({ user, onBack }) =
                 <div className="p-6 border-b border-gray-100 flex justify-between items-center bg-gray-50 rounded-t-2xl dark:bg-slate-700 dark:border-slate-600">
                     <div>
                          <h3 className="text-lg font-bold text-gray-900 dark:text-white">Confirmar Suscripción</h3>
-                         <p className="text-sm text-gray-500 dark:text-gray-400">Plan {selectedPlan?.name} • Gs. {selectedPlan?.price.toLocaleString()}</p>
+                         <p className="text-sm text-gray-500 dark:text-gray-400">Plan {selectedPlan?.name}</p>
                     </div>
                     <button onClick={() => setSelectedPlan(null)} className="p-2 hover:bg-gray-200 rounded-full dark:hover:bg-slate-600"><X className="text-gray-500 dark:text-gray-400" size={20} /></button>
                 </div>
@@ -242,7 +242,7 @@ const SubscriptionPlans: React.FC<SubscriptionPlansProps> = ({ user, onBack }) =
                     <Loader2 className="animate-spin text-amber-500" size={40} />
                 </div>
             ) : (
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-8 max-w-6xl mx-auto px-4">
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-8 max-w-5xl mx-auto px-4">
                     {plans.map((plan) => {
                         const isCurrentPlan = user.planId === parseInt(plan.id);
                         const features = getFeatures(plan.description);
@@ -250,26 +250,24 @@ const SubscriptionPlans: React.FC<SubscriptionPlansProps> = ({ user, onBack }) =
                         return (
                             <div 
                                 key={plan.id} 
-                                className={`relative bg-white rounded-2xl shadow-xl border overflow-hidden flex flex-col transition-transform hover:-translate-y-2 dark:bg-slate-800 ${
-                                    isCurrentPlan ? 'border-amber-500 ring-4 ring-amber-100 scale-105 z-10 dark:ring-amber-900/30' : 'border-gray-200 dark:border-slate-700'
+                                className={`relative rounded-2xl border overflow-hidden flex flex-col transition-all hover:-translate-y-1 hover:shadow-lg ${
+                                    plan.id === '2' ? 'border-amber-400 bg-amber-50/70 dark:bg-amber-900/10' : 'border-gray-200 bg-white dark:bg-slate-800 dark:border-slate-700'
                                 }`}
                             >
+                                {plan.id === '2' && <span className="absolute left-8 top-8 rounded-full bg-amber-400 px-4 py-1.5 text-xs font-bold text-gray-900">Más completo</span>}
                                 {isCurrentPlan && (
-                                    <div className="absolute top-0 inset-x-0 bg-amber-500 text-white text-xs font-bold text-center py-1 uppercase tracking-wider">
+                                    <div className="absolute right-0 top-0 rounded-bl-xl bg-amber-500 px-3 py-1.5 text-xs font-bold text-white uppercase tracking-wider">
                                         Tu Plan Actual
                                     </div>
                                 )}
                                 
-                                <div className="p-8 flex-1">
-                                    <div className="text-center mb-6">
+                                <div className={`p-8 flex-1 ${plan.id === '2' ? 'pt-20' : 'pt-12'}`}>
+                                    <div className="mb-7">
                                         <h3 className="text-2xl font-bold text-gray-900 mb-2 dark:text-white">{plan.name}</h3>
-                                        <div className="flex items-center justify-center">
-                                            <span className="text-3xl font-extrabold text-gray-900 dark:text-white">Gs. {plan.price.toLocaleString()}</span>
-                                        </div>
-                                        <span className="text-gray-500 text-sm uppercase tracking-wide dark:text-gray-400">{plan.type}</span>
+                                        <p className="text-gray-600 leading-relaxed dark:text-gray-400">{plan.type}</p>
                                     </div>
                                     
-                                    <div className="border-t border-gray-100 pt-6 dark:border-slate-700">
+                                    <div>
                                         <ul className="space-y-4">
                                             {features.map((feature, idx) => (
                                                 <li key={idx} className="flex items-start">
@@ -287,17 +285,17 @@ const SubscriptionPlans: React.FC<SubscriptionPlansProps> = ({ user, onBack }) =
                                     </div>
                                 </div>
 
-                                <div className="p-6 bg-gray-50 border-t border-gray-100 dark:bg-slate-700/50 dark:border-slate-700">
+                                <div className="p-6">
                                     <button
                                         onClick={() => handleSelectPlan(plan)}
                                         disabled={isCurrentPlan}
                                         className={`w-full py-3 px-6 rounded-xl font-bold text-center transition-all shadow-md ${
                                             isCurrentPlan 
                                             ? 'bg-gray-200 text-gray-500 cursor-default dark:bg-slate-600 dark:text-gray-400' 
-                                            : 'bg-amber-500 hover:bg-amber-600 text-white hover:shadow-lg active:scale-95'
+                                            : plan.id === '2' ? 'bg-amber-400 hover:bg-amber-500 text-gray-950 active:scale-95' : 'border border-gray-300 bg-white text-gray-900 hover:border-amber-400 active:scale-95 dark:bg-slate-700 dark:text-white'
                                         }`}
                                     >
-                                        {isCurrentPlan ? 'Activado' : 'Seleccionar Plan'}
+                                        {isCurrentPlan ? 'Activado' : 'Quiero este plan'}
                                     </button>
                                 </div>
                             </div>

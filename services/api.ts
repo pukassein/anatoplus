@@ -184,11 +184,9 @@ export const api = {
     return data.map((u: any) => {
         const userPlan = plansData?.find(p => p.id_Plan === u.plan_id);
         const userSeasonPayments = seasonPayments?.filter(payment => payment.user_id === u.id) || [];
-        const paidInSeason = userSeasonPayments.some(payment => {
-            const paymentPlan = plansData?.find(plan => plan.id_Plan === payment.plan_id);
-            const amount = payment.final_price !== null ? payment.final_price : (paymentPlan?.precio || 0);
-            return amount > 0;
-        });
+        // The current plans do not register prices. An approved request is the
+        // authoritative indication that the student paid/was validated.
+        const paidInSeason = userSeasonPayments.length > 0;
         const hasSeasonAccess = userSeasonPayments.length > 0;
         return {
             ...u,
@@ -220,13 +218,12 @@ export const api = {
       }
   },
 
-  adminAssignPlan: async (userId: string, planId: string, finalPrice: number, notes: string) => {
+  adminAssignPlan: async (userId: string, planId: string, notes: string) => {
       // 1. Create approved payment record so it shows in finances
       const { error: payError } = await supabase.from('payment_requests').insert([{
           user_id: userId,
           plan_id: parseInt(planId),
           status: 'approved',
-          final_price: finalPrice,
           notes: notes,
           proof_url: 'manual_admin_assignment'
       }]);
@@ -381,10 +378,18 @@ export const api = {
   getPlans: async (): Promise<Plan[]> => {
     if (!USE_DATABASE) return [];
 
-    const { data, error } = await supabase
+    let { data, error } = await supabase
       .from('Plans')
       .select('*')
-      .order('precio', { ascending: true }); 
+      .eq('is_active', true)
+      .order('id_Plan', { ascending: true });
+
+    // Safe deploy-order fallback until the two-plan migration is applied.
+    if (error?.code === '42703') {
+      const fallback = await supabase.from('Plans').select('*').order('id_Plan', { ascending: true });
+      data = fallback.data;
+      error = fallback.error;
+    }
 
     if (error) {
         console.error("Error fetching plans:", error);
@@ -394,7 +399,7 @@ export const api = {
     return data.map((p: any) => ({
         id: p.id_Plan.toString(),
         name: p.nombre,
-        price: p.precio,
+        price: p.precio ?? undefined,
         description: p.descripcion,
         type: p.tipo_plan,
         createdAt: p.createdAt || p.created_at
@@ -404,7 +409,9 @@ export const api = {
   createPlan: async (plan: Partial<Plan>) => {
     const { error } = await supabase.from('Plans').insert([{
         nombre: plan.name,
-        precio: plan.price,
+        // Kept only for compatibility with databases where precio is NOT NULL.
+        // Existing plan prices are never overwritten by catalog edits.
+        precio: 0,
         descripcion: plan.description,
         tipo_plan: plan.type,
         createdAt: new Date().toISOString(),

@@ -19,7 +19,6 @@ const AdminUsers: React.FC = () => {
   const [selectedUser, setSelectedUser] = useState<any | null>(null);
   const [assignForm, setAssignForm] = useState({
       planId: '',
-      price: '',
       notes: ''
   });
 
@@ -62,7 +61,6 @@ const AdminUsers: React.FC = () => {
       const currentPlan = plans.find(p => p.id === user.planId?.toString());
       setAssignForm({
           planId: user.planId ? user.planId.toString() : (plans[0]?.id || ''),
-          price: currentPlan ? currentPlan.price.toString() : '',
           notes: ''
       });
       setIsAssignModalOpen(true);
@@ -72,23 +70,18 @@ const AdminUsers: React.FC = () => {
       const selected = plans.find(p => p.id === planId);
       setAssignForm({
           ...assignForm,
-          planId: planId,
-          price: selected ? selected.price.toString() : ''
+          planId: planId
       });
   };
 
   const handleAssignSubmit = async () => {
       if (!selectedUser || !assignForm.planId) return;
       
-      const price = parseInt(assignForm.price);
-      if (isNaN(price)) return alert("El precio debe ser un número");
-
       setIsLoading(true);
       try {
           await api.adminAssignPlan(
               selectedUser.id, 
               assignForm.planId, 
-              price, 
               assignForm.notes
           );
           alert(`Plan asignado correctamente a ${selectedUser.full_name}`);
@@ -311,20 +304,9 @@ const AdminUsers: React.FC = () => {
                         >
                             <option value="">-- Seleccionar --</option>
                             {plans.map(p => (
-                                <option key={p.id} value={p.id}>{p.name} (Gs. {p.price.toLocaleString()})</option>
+                                <option key={p.id} value={p.id}>{p.name}</option>
                             ))}
                         </select>
-                    </div>
-
-                    <div>
-                        <label className="block text-xs font-bold text-gray-500 uppercase mb-1">Monto Cobrado (Gs.)</label>
-                        <input 
-                            type="number"
-                            className="w-full border border-gray-300 rounded-lg p-2 font-bold text-lg text-green-700 outline-none focus:ring-2 focus:ring-green-200"
-                            value={assignForm.price}
-                            onChange={(e) => setAssignForm({...assignForm, price: e.target.value})}
-                        />
-                        <p className="text-xs text-gray-400 mt-1">Ingresa "0" si es beca o no pagó.</p>
                     </div>
 
                     <div>
