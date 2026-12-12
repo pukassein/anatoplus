@@ -1,9 +1,15 @@
-import React, { useEffect, useState } from 'react';
-import { Module, User, UserStats } from '../types';
+import React, { useState } from 'react';
+import { Module, User } from '../types';
 import { PlayCircle, Award, TrendingUp, Settings, Zap, Shuffle, CheckCircle2, X, Lock, Crown, BookOpen, ChevronRight, FileDown } from 'lucide-react';
+import {
+  RadarChart,
+  PolarGrid, 
+  PolarAngleAxis, 
+  PolarRadiusAxis, 
+  Radar, 
+  Tooltip 
+} from 'recharts';
 import NewsFeed from './NewsFeed'; // Import NewsFeed
-import { api } from '../services/api';
-import { CURRENT_SEASON_YEAR } from '../constants';
 
 interface DashboardProps {
   user: User;
@@ -27,23 +33,22 @@ const Dashboard: React.FC<DashboardProps> = ({
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [selectedModuleIds, setSelectedModuleIds] = useState<string[]>([]);
   const [isRandom, setIsRandom] = useState(false);
-  const [studentStats, setStudentStats] = useState<UserStats | null>(null);
-
-  useEffect(() => {
-    let isMounted = true;
-    api.getUserStats(user.id)
-      .then(stats => {
-        if (isMounted) setStudentStats(stats);
-      })
-      .catch(error => console.error('No se pudieron cargar las estadísticas del estudiante.', error));
-    return () => { isMounted = false; };
-  }, [user.id]);
 
   // --- CALCULATE REAL STATS ---
   
   const activeModules = modules.filter(m => m.progress > 0);
   const activeModulesCount = activeModules.length;
   
+  // Average score of started modules (Best scores)
+  const averageScore = activeModulesCount > 0 
+    ? Math.round(activeModules.reduce((acc, m) => acc + m.progress, 0) / activeModulesCount) 
+    : 0;
+
+  // Global completion across all available modules
+  const globalCompletion = modules.length > 0 
+    ? Math.round(modules.reduce((acc, m) => acc + m.progress, 0) / modules.length)
+    : 0;
+
   // Simulado Logic
   const isPremium = user.role === 'admin' || (user.planId && user.planId > 1);
   
@@ -57,6 +62,13 @@ const Dashboard: React.FC<DashboardProps> = ({
   // Liberate entirely after start time
   const isSimuladoTime = now >= simuladoStartTime;
   const canAccessSimulado = user.role === 'admin' || (isPremium && isSimuladoTime);
+
+  // Prepare data for the mini radar chart (Top 6 modules to keep it clean)
+  const radarData = modules.slice(0, 6).map(m => ({
+    subject: m.title.length > 12 ? m.title.substring(0, 9) + '...' : m.title,
+    progress: m.progress,
+    fullMark: 100,
+  }));
 
   const toggleModuleSelection = (id: string) => {
     setSelectedModuleIds(prev => 
@@ -106,18 +118,13 @@ const Dashboard: React.FC<DashboardProps> = ({
       )}
 
       {/* Hero Section */}
-      <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-5 md:px-7 md:py-6 overflow-hidden relative dark:bg-slate-800 dark:border-slate-700">
-        <div className="relative z-10 w-full">
-          <div className="mb-3 flex items-center justify-between gap-4">
-            <span className="inline-flex rounded-full border border-amber-200 bg-amber-50 px-3 py-1 text-[11px] font-bold uppercase tracking-[0.16em] text-amber-700 dark:border-amber-800/70 dark:bg-amber-900/20 dark:text-amber-400">
-              CPI {CURRENT_SEASON_YEAR}
-            </span>
-          </div>
-          <h1 className="text-2xl md:text-3xl font-bold text-gray-900 mb-1.5 dark:text-white">
+      <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6 md:p-8 flex flex-col md:flex-row items-center justify-between overflow-hidden relative dark:bg-slate-800 dark:border-slate-700">
+        <div className="relative z-10 max-w-xl w-full">
+          <h1 className="text-2xl md:text-3xl font-bold text-gray-900 mb-2 md:mb-4 dark:text-white">
             ¡Hola, <span className="text-amber-600 dark:text-amber-400">{user.name.split(' ')[0]}</span>!
           </h1>
-          <p className="text-gray-600 text-sm md:text-base mb-5 dark:text-gray-400">
-            Continúa tu preparación y sigue tu progreso.
+          <p className="text-gray-600 text-sm md:text-lg mb-6 leading-relaxed dark:text-gray-400">
+            Gestiona tus preguntas y sigue tu progreso en tiempo real.
           </p>
           <div className="flex flex-col sm:flex-row gap-3">
              <button 
@@ -130,18 +137,44 @@ const Dashboard: React.FC<DashboardProps> = ({
                }`}
              >
                 <Zap size={20} />
-                Continuar estudiando
+                Continuar Estudio
              </button>
              <button 
                onClick={onViewReports}
                className="bg-white border border-gray-200 text-gray-700 hover:bg-gray-50 px-6 py-3 rounded-lg font-medium transition-colors active:scale-95 flex items-center justify-center dark:bg-slate-700 dark:border-slate-600 dark:text-gray-200 dark:hover:bg-slate-600"
              >
-                Ver mi desempeño
+                Ver Reportes
              </button>
           </div>
         </div>
         
-        <div className="absolute right-0 top-0 w-1/4 h-full bg-amber-50/60 skew-x-12 z-0 pointer-events-none dark:bg-amber-900/10"></div>
+        {/* Radar Chart Visualization (Hidden on small screens to save space) */}
+        <div className="hidden lg:flex flex-col items-center justify-center relative z-10 h-72 w-96 -mr-8">
+          <RadarChart width={384} height={288} cx="50%" cy="50%" outerRadius="70%" data={radarData}>
+              <PolarGrid stroke="#fef3c7" className="dark:stroke-amber-900/30" /> 
+              <PolarAngleAxis 
+                dataKey="subject" 
+                tick={{ fill: '#d97706', fontSize: 11, fontWeight: 600 }} 
+              />
+              <PolarRadiusAxis angle={30} domain={[0, 100]} tick={false} axisLine={false} />
+              <Radar
+                name="Mi Progreso"
+                dataKey="progress"
+                stroke="#F59E0B"
+                strokeWidth={2}
+                fill="#FCD34D"
+                fillOpacity={0.6}
+              />
+              <Tooltip 
+                cursor={false}
+                contentStyle={{ borderRadius: '8px', border: 'none', boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.1)' }}
+                itemStyle={{ color: '#F59E0B', fontWeight: 'bold' }}
+              />
+          </RadarChart>
+        </div>
+
+        {/* Decor items */}
+        <div className="absolute right-0 top-0 w-1/3 h-full bg-amber-50 skew-x-12 opacity-50 z-0 pointer-events-none dark:bg-amber-900/10"></div>
       </div>
 
       {/* Stats Overview Mini - Grid for Mobile */}
@@ -151,9 +184,9 @@ const Dashboard: React.FC<DashboardProps> = ({
              <PlayCircle size={20} className="md:w-6 md:h-6" />
            </div>
            <div>
-             <p className="text-xs text-gray-500 hidden md:block dark:text-gray-400">Preguntas resueltas</p>
-             <p className="text-sm md:text-xl font-bold text-gray-900 dark:text-white">{studentStats?.totalQuestions ?? 0}</p>
-             <p className="text-[10px] text-gray-500 md:hidden dark:text-gray-400">Resueltas</p>
+             <p className="text-xs text-gray-500 hidden md:block dark:text-gray-400">Módulos</p>
+             <p className="text-sm md:text-xl font-bold text-gray-900 dark:text-white">{activeModulesCount}/{modules.length}</p>
+             <p className="text-[10px] text-gray-500 md:hidden dark:text-gray-400">Módulos</p>
            </div>
         </div>
         <div className="bg-white p-3 md:p-6 rounded-xl shadow-sm border border-gray-100 flex flex-col md:flex-row items-center md:items-start text-center md:text-left gap-2 md:gap-4 dark:bg-slate-800 dark:border-slate-700">
@@ -161,9 +194,9 @@ const Dashboard: React.FC<DashboardProps> = ({
              <Award size={20} className="md:w-6 md:h-6" />
            </div>
            <div>
-             <p className="text-xs text-gray-500 hidden md:block dark:text-gray-400">Respuestas correctas</p>
-             <p className="text-sm md:text-xl font-bold text-gray-900 dark:text-white">{studentStats?.totalQuestions ? `${studentStats.accuracy}%` : '0%'}</p>
-             <p className="text-[10px] text-gray-500 md:hidden dark:text-gray-400">Correctas</p>
+             <p className="text-xs text-gray-500 hidden md:block dark:text-gray-400">Promedio</p>
+             <p className="text-sm md:text-xl font-bold text-gray-900 dark:text-white">{averageScore}%</p>
+             <p className="text-[10px] text-gray-500 md:hidden dark:text-gray-400">Puntaje</p>
            </div>
         </div>
         <div className="bg-white p-3 md:p-6 rounded-xl shadow-sm border border-gray-100 flex flex-col md:flex-row items-center md:items-start text-center md:text-left gap-2 md:gap-4 dark:bg-slate-800 dark:border-slate-700">
@@ -171,9 +204,9 @@ const Dashboard: React.FC<DashboardProps> = ({
              <TrendingUp size={20} className="md:w-6 md:h-6" />
            </div>
            <div>
-             <p className="text-xs text-gray-500 hidden md:block dark:text-gray-400">Módulos iniciados</p>
-             <p className="text-sm md:text-xl font-bold text-gray-900 dark:text-white">{activeModulesCount}/{modules.length}</p>
-             <p className="text-[10px] text-gray-500 md:hidden dark:text-gray-400">Módulos</p>
+             <p className="text-xs text-gray-500 hidden md:block dark:text-gray-400">Total</p>
+             <p className="text-sm md:text-xl font-bold text-gray-900 dark:text-white">{globalCompletion}%</p>
+             <p className="text-[10px] text-gray-500 md:hidden dark:text-gray-400">Avance</p>
            </div>
         </div>
       </div>
@@ -192,18 +225,18 @@ const Dashboard: React.FC<DashboardProps> = ({
           <button
             type="button"
             onClick={onViewClaseRepaso}
-            className="relative overflow-hidden min-h-[190px] rounded-2xl bg-gradient-to-br from-emerald-600 to-teal-700 p-5 text-left text-white shadow-md ring-1 ring-emerald-400 ring-offset-2 ring-offset-white transition-all hover:-translate-y-0.5 hover:shadow-lg focus-visible:outline-none focus-visible:ring-2 dark:ring-offset-slate-900"
+            className="relative overflow-hidden min-h-[250px] rounded-2xl bg-gradient-to-br from-emerald-600 to-teal-700 p-6 text-left text-white shadow-lg ring-2 ring-emerald-400 ring-offset-2 ring-offset-white transition-all hover:-translate-y-0.5 hover:shadow-xl dark:ring-offset-slate-900"
           >
             <BookOpen className="absolute -right-6 -bottom-6 h-44 w-44 text-white/10" />
             <div className="relative flex h-full flex-col">
               <div className="flex items-start justify-between gap-3">
                 <span className="rounded-xl bg-white/15 p-3 backdrop-blur-sm"><FileDown size={28} /></span>
-                <span className="rounded-full bg-white/15 px-3 py-1 text-xs font-bold text-white">MATERIALES DE REPASO</span>
+                <span className="rounded-full bg-white px-3 py-1 text-xs font-black text-emerald-700 shadow-sm">NUEVO · REPASO 3</span>
               </div>
               <div className="mt-auto pt-8">
                 <h3 className="text-2xl font-black">Repasos</h3>
-                <p className="mt-1 max-w-sm text-sm leading-relaxed text-emerald-50">Consulta o descarga tus materiales de preparación.</p>
-                <span className="mt-3 inline-flex items-center gap-2 font-bold">Ver materiales <ChevronRight size={18} /></span>
+                <p className="mt-2 max-w-sm text-sm leading-relaxed text-emerald-50">Repaso 3 ya está disponible. Consulta o descarga el nuevo material.</p>
+                <span className="mt-5 inline-flex items-center gap-2 font-bold">Ver materiales <ChevronRight size={18} /></span>
               </div>
             </div>
           </button>
@@ -226,7 +259,7 @@ const Dashboard: React.FC<DashboardProps> = ({
                   key={simulado.id}
                   type="button"
                   onClick={() => simulado.available ? onStartCustomSession([simulado.id], false) : onOpenSubscription()}
-                  className="group flex w-full items-center gap-3 rounded-xl px-2 py-3 text-left transition-colors hover:bg-gray-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 dark:hover:bg-slate-700/60"
+                  className="group flex w-full items-center gap-3 rounded-xl px-2 py-4 text-left transition-colors hover:bg-gray-50 dark:hover:bg-slate-700/60"
                 >
                   <span className={`shrink-0 rounded-xl p-3 ${simulado.accent}`}>
                     {simulado.available ? <PlayCircle size={22} /> : <Lock size={22} />}
@@ -251,8 +284,7 @@ const Dashboard: React.FC<DashboardProps> = ({
         <h2 className="text-xl md:text-2xl font-bold text-gray-900 mb-4 md:mb-6 dark:text-white">Explorar Módulos</h2>
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 md:gap-6">
           {modules.map((module) => (
-            <button
-              type="button"
+            <div 
               key={module.id}
               onClick={() => {
                   if (isLocked) {
@@ -261,20 +293,18 @@ const Dashboard: React.FC<DashboardProps> = ({
                       onSelectModule(module);
                   }
               }}
-              className={`w-full text-left bg-white group rounded-xl shadow-sm border transition-all duration-300 overflow-hidden flex flex-row sm:flex-col h-auto sm:h-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 focus-visible:ring-offset-2 dark:bg-slate-800 dark:border-slate-700 dark:focus-visible:ring-offset-slate-900 ${
+              className={`bg-white group rounded-xl shadow-sm border transition-all duration-300 overflow-hidden flex flex-row sm:flex-col h-auto sm:h-full dark:bg-slate-800 dark:border-slate-700 ${
                   isLocked 
                   ? 'border-gray-200 cursor-not-allowed opacity-75 dark:opacity-50' 
                   : 'border-gray-200 hover:shadow-xl hover:border-amber-300 cursor-pointer dark:hover:border-amber-500'
               }`}
             >
               {/* Image Container */}
-              <div className="w-24 h-24 sm:w-full sm:aspect-[16/9] overflow-hidden relative shrink-0 bg-amber-50 dark:bg-slate-700">
-                <BookOpen className="absolute left-1/2 top-1/2 h-9 w-9 -translate-x-1/2 -translate-y-1/2 text-amber-300 dark:text-slate-500" aria-hidden="true" />
+              <div className="w-24 h-24 sm:w-full sm:h-40 overflow-hidden relative shrink-0">
                 <img 
                   src={module.imageUrl} 
                   alt={module.title}
-                  onError={(event) => { event.currentTarget.style.display = 'none'; }}
-                  className={`relative w-full h-full object-cover transition-transform duration-500 ${!isLocked && 'group-hover:scale-105'}`}
+                  className={`w-full h-full object-cover transition-transform duration-500 ${!isLocked && 'group-hover:scale-110'}`}
                 />
                 
                 {isLocked && (
@@ -290,9 +320,9 @@ const Dashboard: React.FC<DashboardProps> = ({
                   {module.title}
                 </h3>
                 
-                {module.description && module.description !== 'Módulo de estudio' && (
-                  <p className="text-sm text-gray-500 mb-4 flex-1 line-clamp-2 hidden sm:block dark:text-gray-400">{module.description}</p>
-                )}
+                <p className="text-sm text-gray-500 mb-4 flex-1 line-clamp-2 hidden sm:block dark:text-gray-400">
+                  {module.description}
+                </p>
                 
                 <div className="space-y-1 sm:space-y-2 mt-auto">
                   <div className="flex justify-between text-xs font-medium text-gray-500 dark:text-gray-400">
@@ -307,7 +337,7 @@ const Dashboard: React.FC<DashboardProps> = ({
                   </div>
                 </div>
               </div>
-            </button>
+            </div>
           ))}
 
 
