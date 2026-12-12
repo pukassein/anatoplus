@@ -59,6 +59,7 @@ export interface Module {
   imageUrl: string;
   progress: number; // 0-100
   topicCount: number;
+  visibleOnDashboard?: boolean;
 }
 
 export interface Topic {

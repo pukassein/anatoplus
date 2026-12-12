@@ -501,10 +501,23 @@ export const api = {
   getModules: async (userId?: string): Promise<Module[]> => {
     if (!USE_DATABASE) return MOCK_MODULES;
 
-    const { data: modulesData, error: moduleError } = await supabase
+    let modulesQuery = supabase
       .from('Modulos')
-      .select('*')
-      .order('id_modulo');
+      .select('*');
+
+    // Supplying a user means this is a student-facing request. Admin module
+    // management omits userId so hidden modules remain available to restore.
+    if (userId) modulesQuery = modulesQuery.eq('visible_on_dashboard', true);
+
+    let { data: modulesData, error: moduleError } = await modulesQuery.order('id_modulo');
+
+    // Safe deploy-order fallback: keep the current dashboard working if the
+    // frontend reaches production before the migration has been applied.
+    if (userId && moduleError?.code === '42703') {
+      const fallback = await supabase.from('Modulos').select('*').order('id_modulo');
+      modulesData = fallback.data;
+      moduleError = fallback.error;
+    }
 
     if (moduleError) return [];
 
@@ -525,7 +538,8 @@ export const api = {
           description: row.descripcion || 'Módulo de estudio', 
           imageUrl: row.imagen || 'https://picsum.photos/400/300',
           progress: p ? p.porcentaje : 0, 
-          topicCount: 0 
+          topicCount: 0,
+          visibleOnDashboard: row.visible_on_dashboard !== false
       };
     });
   },
@@ -546,6 +560,14 @@ export const api = {
         descripcion: updates.description,
         imagen: updates.imageUrl
     }).eq('id_modulo', id);
+    if (error) throw error;
+  },
+
+  updateModuleVisibility: async (id: string, visibleOnDashboard: boolean) => {
+    const { error } = await supabase
+      .from('Modulos')
+      .update({ visible_on_dashboard: visibleOnDashboard })
+      .eq('id_modulo', id);
     if (error) throw error;
   },
 

@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Module, Topic } from '../types';
 import { api } from '../services/api';
-import { Plus, Edit2, Trash2, Search, Loader2, Save, X, ChevronDown, CheckCircle, Filter, ImageIcon } from 'lucide-react';
+import { Plus, Edit2, Trash2, Search, Loader2, Save, X, ChevronDown, CheckCircle, Filter, ImageIcon, Eye, EyeOff } from 'lucide-react';
 
 interface AdminModulesProps {
   modules: Module[];
@@ -29,6 +29,7 @@ const AdminModules: React.FC<AdminModulesProps> = ({
   const [activeTab, setActiveTab] = useState<'Modulos' | 'Temas' | 'Subtemas' | 'Preguntas'>('Modulos');
   const [isLoading, setIsLoading] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
+  const [visibilityUpdatingId, setVisibilityUpdatingId] = useState<string | null>(null);
   
   // Filter States
   const [selectedSubtopicFilter, setSelectedSubtopicFilter] = useState<string>('');
@@ -167,6 +168,21 @@ const AdminModules: React.FC<AdminModulesProps> = ({
     }
   };
 
+  const handleToggleVisibility = async (module: Module) => {
+    const nextVisibility = module.visibleOnDashboard === false;
+    setVisibilityUpdatingId(module.id);
+    try {
+      await api.updateModuleVisibility(module.id, nextVisibility);
+      setModules(current => current.map(item =>
+        item.id === module.id ? { ...item, visibleOnDashboard: nextVisibility } : item
+      ));
+    } catch (error: any) {
+      alert(`No se pudo cambiar la visibilidad: ${error.message}`);
+    } finally {
+      setVisibilityUpdatingId(null);
+    }
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setIsLoading(true);
@@ -246,12 +262,27 @@ const AdminModules: React.FC<AdminModulesProps> = ({
     if (activeTab === 'Modulos') {
         return (
             <table className="min-w-full divide-y divide-gray-200">
-            <thead className="bg-gray-50"><tr><th className="px-6 py-3 text-left text-xs font-bold text-gray-900 uppercase">Nombre</th><th className="px-6 py-3 text-right">Acción</th></tr></thead>
+            <thead className="bg-gray-50"><tr><th className="px-6 py-3 text-left text-xs font-bold text-gray-900 uppercase">Nombre</th><th className="px-6 py-3 text-left text-xs font-bold text-gray-900 uppercase">Visibilidad</th><th className="px-6 py-3 text-right">Acción</th></tr></thead>
             <tbody className="bg-white divide-y divide-gray-200 text-gray-900">
                 {modules.filter(m => m.title.toLowerCase().includes(searchTerm.toLowerCase())).map(m => (
-                <tr key={m.id} className="hover:bg-gray-50">
+                <tr key={m.id} className={`hover:bg-gray-50 ${m.visibleOnDashboard === false ? 'bg-gray-50/70' : ''}`}>
                     <td className="px-6 py-4">{m.title}</td>
+                    <td className="px-6 py-4">
+                      <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold ${m.visibleOnDashboard === false ? 'bg-gray-200 text-gray-600' : 'bg-green-100 text-green-700'}`}>
+                        {m.visibleOnDashboard === false ? <EyeOff size={13} /> : <Eye size={13} />}
+                        {m.visibleOnDashboard === false ? 'Oculto' : 'Visible'}
+                      </span>
+                    </td>
                     <td className="px-6 py-4 text-right">
+                    <button
+                      onClick={() => handleToggleVisibility(m)}
+                      disabled={visibilityUpdatingId === m.id}
+                      className={`mr-3 transition-colors disabled:opacity-40 ${m.visibleOnDashboard === false ? 'text-green-600 hover:text-green-800' : 'text-gray-500 hover:text-gray-800'}`}
+                      title={m.visibleOnDashboard === false ? 'Mostrar en el panel de estudiantes' : 'Ocultar del panel de estudiantes'}
+                      aria-label={m.visibleOnDashboard === false ? `Mostrar ${m.title}` : `Ocultar ${m.title}`}
+                    >
+                      {visibilityUpdatingId === m.id ? <Loader2 size={16} className="animate-spin" /> : m.visibleOnDashboard === false ? <Eye size={16} /> : <EyeOff size={16} />}
+                    </button>
                     <button onClick={() => handleOpenModal(m)} className="text-amber-600 hover:text-amber-800 mr-3"><Edit2 size={16}/></button>
                     <button onClick={() => handleDelete(m.id)} className="text-red-500 hover:text-red-700"><Trash2 size={16}/></button>
                     </td>
