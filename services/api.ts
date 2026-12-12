@@ -1,5 +1,5 @@
 import { createClient } from '@supabase/supabase-js';
-import { MOCK_MODULES, MOCK_TOPICS, MOCK_QUESTIONS } from '../constants';
+import { CURRENT_SEASON_YEAR, MOCK_MODULES, MOCK_TOPICS, MOCK_QUESTIONS } from '../constants';
 import { Module, Topic, Subtopic, Question, Plan, UserStats, PaymentRequest, BankDetails, NewsPost, Expense, Exam, ExamQuestion, ExamAttempt } from '../types';
 
 // ==========================================
@@ -163,16 +163,45 @@ export const api = {
         throw error;
     }
     
-    // Fetch Plans separately to avoid relationship parsing errors
-    const { data: plansData } = await supabase.from('Plans').select('id_Plan, nombre');
+    // Fetch plans and this season's approved payments separately to avoid
+    // relationship parsing errors and keep historical accounts intact.
+    // Paraguay is UTC-3 at the season boundary. Keeping the offset explicit
+    // prevents late Dec 31 activity from being counted as Jan 1.
+    const seasonStart = `${CURRENT_SEASON_YEAR}-01-01T00:00:00-03:00`;
+    const seasonEnd = `${CURRENT_SEASON_YEAR + 1}-01-01T00:00:00-03:00`;
+    const [{ data: plansData }, { data: seasonPayments, error: paymentsError }] = await Promise.all([
+        supabase.from('Plans').select('id_Plan, nombre, precio'),
+        supabase
+          .from('payment_requests')
+          .select('user_id, plan_id, final_price, created_at')
+          .eq('status', 'approved')
+          .gte('created_at', seasonStart)
+          .lt('created_at', seasonEnd)
+    ]);
+
+    if (paymentsError) throw paymentsError;
 
     return data.map((u: any) => {
         const userPlan = plansData?.find(p => p.id_Plan === u.plan_id);
+        const userSeasonPayments = seasonPayments?.filter(payment => payment.user_id === u.id) || [];
+        const paidInSeason = userSeasonPayments.some(payment => {
+            const paymentPlan = plansData?.find(plan => plan.id_Plan === payment.plan_id);
+            const amount = payment.final_price !== null ? payment.final_price : (paymentPlan?.precio || 0);
+            return amount > 0;
+        });
+        const hasSeasonAccess = userSeasonPayments.length > 0;
         return {
             ...u,
             isActive: u.is_active,
             planId: u.plan_id,
-            planName: userPlan ? userPlan.nombre : undefined
+            planName: userPlan ? userPlan.nombre : undefined,
+            isSeasonAccount: Boolean(u.created_at) && Number(new Intl.DateTimeFormat('en-US', {
+                year: 'numeric',
+                timeZone: 'America/Asuncion'
+            }).format(new Date(u.created_at))) === CURRENT_SEASON_YEAR,
+            paidInSeason,
+            hasSeasonAccess,
+            seasonPaymentCount: userSeasonPayments.length
         };
     });
   },

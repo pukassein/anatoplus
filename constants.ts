@@ -1,5 +1,8 @@
 import { Module, Topic, Question } from './types';
 
+// Change this value when opening a new commercial/academic season.
+export const CURRENT_SEASON_YEAR = 2027;
+
 export const MOCK_MODULES: Module[] = [
   {
     id: 'mod_gen',

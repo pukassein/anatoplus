@@ -1,13 +1,17 @@
 import React, { useState, useEffect } from 'react';
 import { api } from '../services/api';
-import { Search, Loader2, User, Building2, Calendar, AlertTriangle, ToggleLeft, ToggleRight, Check, X, Edit, CreditCard } from 'lucide-react';
+import { Search, Loader2, User, Building2, Calendar, AlertTriangle, ToggleLeft, ToggleRight, Check, X, CreditCard, Users } from 'lucide-react';
 import { Plan } from '../types';
+import { CURRENT_SEASON_YEAR } from '../constants';
+
+type UserFilter = 'season' | 'paid' | 'unpaid' | 'previous' | 'all';
 
 const AdminUsers: React.FC = () => {
   const [users, setUsers] = useState<any[]>([]);
   const [plans, setPlans] = useState<Plan[]>([]);
   const [isLoading, setIsLoading] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
+  const [userFilter, setUserFilter] = useState<UserFilter>('season');
   const [error, setError] = useState<string | null>(null);
 
   // Manual Assignment State
@@ -97,11 +101,32 @@ const AdminUsers: React.FC = () => {
       }
   };
 
-  const filteredUsers = users.filter(user => 
-    (user.full_name || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
-    (user.email || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
-    (user.affiliation || '').toLowerCase().includes(searchTerm.toLowerCase())
-  );
+  const seasonUsers = users.filter(user => user.isSeasonAccount);
+  const paidUsers = users.filter(user => user.paidInSeason);
+  const unpaidSeasonUsers = seasonUsers.filter(user => !user.paidInSeason);
+  const previousUsers = users.filter(user => !user.isSeasonAccount);
+
+  const filteredUsers = users.filter(user => {
+    const matchesSearch =
+      (user.full_name || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
+      (user.email || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
+      (user.affiliation || '').toLowerCase().includes(searchTerm.toLowerCase());
+    const matchesFilter =
+      userFilter === 'all' ||
+      (userFilter === 'season' && user.isSeasonAccount) ||
+      (userFilter === 'paid' && user.paidInSeason) ||
+      (userFilter === 'unpaid' && user.isSeasonAccount && !user.paidInSeason) ||
+      (userFilter === 'previous' && !user.isSeasonAccount);
+    return matchesSearch && matchesFilter;
+  });
+
+  const filters: { id: UserFilter; label: string; count: number }[] = [
+    { id: 'season', label: `Nuevos ${CURRENT_SEASON_YEAR}`, count: seasonUsers.length },
+    { id: 'paid', label: `Pagaron en ${CURRENT_SEASON_YEAR}`, count: paidUsers.length },
+    { id: 'unpaid', label: 'Nuevos sin pago', count: unpaidSeasonUsers.length },
+    { id: 'previous', label: 'Cuentas anteriores', count: previousUsers.length },
+    { id: 'all', label: 'Todos', count: users.length }
+  ];
 
   return (
     <div className="space-y-6 animate-fade-in pb-20">
@@ -124,6 +149,22 @@ const AdminUsers: React.FC = () => {
         </div>
       </div>
 
+      <div className="grid grid-cols-2 lg:grid-cols-5 gap-3">
+        {filters.map(filter => (
+          <button
+            key={filter.id}
+            onClick={() => setUserFilter(filter.id)}
+            className={`p-4 rounded-xl border text-left transition-all ${userFilter === filter.id ? 'border-amber-400 bg-amber-50 ring-2 ring-amber-100' : 'border-gray-200 bg-white hover:border-gray-300'}`}
+          >
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-xs font-semibold text-gray-600">{filter.label}</span>
+              <Users size={15} className={userFilter === filter.id ? 'text-amber-600' : 'text-gray-400'} />
+            </div>
+            <div className="text-2xl font-bold text-gray-900 mt-1">{filter.count}</div>
+          </button>
+        ))}
+      </div>
+
       {error && (
         <div className="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-lg flex items-start gap-2">
             <AlertTriangle className="shrink-0 mt-0.5" size={18} />
@@ -144,6 +185,7 @@ const AdminUsers: React.FC = () => {
                     <tr>
                     <th className="px-6 py-3 text-left text-xs font-bold text-gray-500 uppercase tracking-wider">Usuario</th>
                     <th className="px-6 py-3 text-left text-xs font-bold text-gray-500 uppercase tracking-wider">Plan / Afiliación</th>
+                    <th className="px-6 py-3 text-left text-xs font-bold text-gray-500 uppercase tracking-wider">Temporada {CURRENT_SEASON_YEAR}</th>
                     <th className="px-6 py-3 text-left text-xs font-bold text-gray-500 uppercase tracking-wider">Rol</th>
                     <th className="px-6 py-3 text-left text-xs font-bold text-gray-500 uppercase tracking-wider">Estado</th>
                     <th className="px-6 py-3 text-right text-xs font-bold text-gray-500 uppercase tracking-wider">Acción</th>
@@ -173,6 +215,20 @@ const AdminUsers: React.FC = () => {
                                       <Building2 size={12} className="mr-1 text-gray-400" />
                                       {user.affiliation || 'No especificado'}
                                    </div>
+                                </div>
+                            </td>
+                            <td className="px-6 py-4 whitespace-nowrap">
+                                <div className="flex flex-col gap-1.5 items-start">
+                                    {user.paidInSeason ? (
+                                      <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-medium bg-green-100 text-green-800"><Check size={12} /> Pagó</span>
+                                    ) : user.hasSeasonAccess ? (
+                                      <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-medium bg-blue-100 text-blue-800"><Check size={12} /> Beca / sin costo</span>
+                                    ) : (
+                                      <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-medium bg-gray-100 text-gray-600"><X size={12} /> Sin pago</span>
+                                    )}
+                                    <span className="inline-flex items-center gap-1 text-xs text-gray-500">
+                                      <Calendar size={12} /> Alta: {user.created_at ? new Date(user.created_at).toLocaleDateString('es-PY', { timeZone: 'America/Asuncion' }) : 'Sin fecha'}
+                                    </span>
                                 </div>
                             </td>
                             <td className="px-6 py-4 whitespace-nowrap">
@@ -222,7 +278,7 @@ const AdminUsers: React.FC = () => {
                         ))
                     ) : (
                         <tr>
-                            <td colSpan={5} className="px-6 py-12 text-center text-gray-400">
+                            <td colSpan={6} className="px-6 py-12 text-center text-gray-400">
                                 {error ? 'Error de carga.' : 'No se encontraron usuarios.'}
                             </td>
                         </tr>
